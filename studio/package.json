@@ -1,0 +1,1 @@
+{"private":true,"type":"module","scripts":{"test":"node --test test.mjs","build":"esbuild worker.ts --bundle --minify --outfile=../public/worker.js"},"devDependencies":{"esbuild":"0.25.12"}}

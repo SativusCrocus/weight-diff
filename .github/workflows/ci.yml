@@ -21,3 +21,20 @@ jobs:
         run: cargo test --workspace
       - name: Release Build
         run: cargo build --release --bin weightdiff --bin weightdiff-gateway
+
+  browser:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: studio
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts
+      - run: npm test
+      - run: npm run build
+      - run: git diff --exit-code -- ../public/worker.js
