@@ -2,7 +2,7 @@
 
 Screen BF16 checkpoints for unusual value distributions before promoting a model. Use the Rust CLI for signed scans, checkpoint comparisons and endpoint drift checks.
 
-[Open workspace](https://weight-diff.vercel.app/) · [Overview film](public/launch.mp4) · [Guided walkthrough](public/tour.mp4) · [Rust commands](docs/operations.md) · [Security](SECURITY.md)
+[Open workspace](https://weight-diff-eight.vercel.app/) · [Overview film](public/launch.mp4) · [Guided walkthrough](public/tour.mp4) · [Rust commands](docs/operations.md) · [Security](SECURITY.md)
 
 ![Weight-Diff workspace with synthetic data](docs/workspace.png)
 
@@ -24,7 +24,7 @@ The worker accepts headers up to 4 MiB and up to 1,024 eligible matrices. It ski
 
 ## Architecture
 
-[Explore the animated workflow](https://weight-diff.vercel.app/#flow)
+[Explore the animated workflow](https://weight-diff-eight.vercel.app/#flow)
 
 ```mermaid
 flowchart LR
