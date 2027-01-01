@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Weight-Diff — Offline receipt verifier</title>
+<style>
+  :root {
+    --bg: #efeae1;
+    --panel: #f7f4ee;
+    --panel-2: #efeae1;
+    --border: #d8d0c3;
+    --text: #1c1915;
+    --muted: #6e675d;
+    --green: #0e6b58;
+    --red: #a33b2b;
+    --amber: #8a5a12;
+    --blue: #0e6b58;
+    --mono: "Outfit", ui-sans-serif, system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+    line-height: 1.5;
+  }
+  header {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 18px 28px; border-bottom: 1px solid var(--border); background: var(--panel);
+  }
+  .brand { font-weight: 700; font-size: 18px; letter-spacing: 0.4px; }
+  .brand span { color: var(--blue); }
+  .badge {
+    font-family: var(--mono); font-size: 12px; padding: 4px 10px;
+    border-radius: 999px; border: 1px solid var(--border); color: var(--muted);
+  }
+  main { max-width: 1180px; margin: 24px auto; padding: 0 24px 60px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin: 18px 0; }
+  .card {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 10px; padding: 16px 18px;
+  }
+  .card h3 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.8px; color: var(--muted); }
+  .metric { font-family: var(--mono); font-size: 24px; font-weight: 700; }
+  .sub { font-size: 12px; color: var(--muted); margin-top: 4px; font-family: var(--mono); }
+  .dropzone {
+    border: 2px dashed var(--border); border-radius: 12px; padding: 24px;
+    text-align: center; background: var(--panel); cursor: pointer; transition: border-color .15s;
+  }
+  .dropzone:hover, .dropzone.drag { border-color: var(--blue); }
+  textarea {
+    width: 100%; min-height: 120px; background: var(--panel-2); color: var(--text);
+    border: 1px solid var(--border); border-radius: 8px; padding: 12px;
+    font-family: var(--mono); font-size: 12px; margin-top: 12px;
+  }
+  .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+  button {
+    background: var(--blue); color: #fff; border: none; border-radius: 7px;
+    padding: 8px 14px; font-size: 13px; font-weight: 600; cursor: pointer;
+  }
+  button.secondary { background: var(--panel-2); border: 1px solid var(--border); color: var(--text); }
+  button:hover { opacity: 0.92; }
+  .pill {
+    display: inline-block; padding: 3px 9px; border-radius: 6px;
+    font-family: var(--mono); font-size: 12px; font-weight: 700;
+  }
+  .pill.ok { background: rgba(16,185,129,0.16); color: var(--green); border: 1px solid rgba(16,185,129,0.4); }
+  .pill.bad { background: rgba(239,68,68,0.16); color: var(--red); border: 1px solid rgba(239,68,68,0.4); }
+  .pill.warn { background: rgba(245,158,11,0.16); color: var(--amber); border: 1px solid rgba(245,158,11,0.4); }
+  .bars { display: grid; grid-template-columns: repeat(7, 1fr); gap: 10px; align-items: end; height: 150px; padding-top: 18px; }
+  .bar-col { display: flex; flex-direction: column; align-items: center; height: 100%; justify-content: flex-end; }
+  .bar-fill { width: 100%; max-width: 56px; border-radius: 5px 5px 0 0; transition: height .2s; }
+  .bar-val { font-family: var(--mono); font-size: 11px; margin-bottom: 4px; color: var(--muted); }
+  .bar-lbl { font-family: var(--mono); font-size: 11px; margin-top: 6px; color: var(--text); }
+  table { width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: 12px; margin-top: 10px; }
+  th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border); }
+  th { color: var(--muted); font-weight: 600; }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">Weight–Diff <span>v2.0</span></div>
+  <div class="badge">AIR-GAPPED • ZERO-SAAS • ED25519 VERIFIER</div>
+</header>
+
+<main>
+  <div class="dropzone" id="dropzone">
+    <strong>Drop a <code>weightdiff.receipt.v1</code> JSON file or hash-chained <code>.jsonl</code> audit ledger here</strong>
+    <div class="sub">100% client-side verification via WebCrypto SHA-256 &amp; Ed25519 (no network calls)</div>
+    <input type="file" id="fileInput" class="hidden" accept=".json,.jsonl" />
+    <textarea id="jsonInput" placeholder="Or paste weightdiff.receipt.v1 JSON here..."></textarea>
+    <div class="actions">
+      <button id="inspectBtn">Inspect &amp; Verify Receipt</button>
+      <button class="secondary" id="sampleNf4">Load Sample NF4 Tamper</button>
+      <button class="secondary" id="sampleBf16">Load Sample Genuine BF16</button>
+      <button class="secondary" id="sampleDrift">Load Sample API Drift</button>
+    </div>
+  </div>
+
+  <div id="results" class="hidden">
+    <div class="grid">
+      <div class="card">
+        <h3>Verdict</h3>
+        <div id="verdictBox"></div>
+        <div class="sub" id="receiptId"></div>
+      </div>
+      <div class="card">
+        <h3>Cryptographic Signature</h3>
+        <div id="sigStatus"></div>
+        <div class="sub" id="keyIdBox"></div>
+      </div>
+      <div class="card">
+        <h3>Primary Metric</h3>
+        <div class="metric" id="primaryMetric">—</div>
+        <div class="sub" id="primarySub"></div>
+      </div>
+      <div class="card">
+        <h3>Secondary Metric</h3>
+        <div class="metric" id="secondaryMetric">—</div>
+        <div class="sub" id="secondarySub"></div>
+      </div>
+    </div>
+
+    <div class="card" id="bitplaneCard">
+      <h3>BF16 7-Bit Mantissa Bit-Plane Entropy Spectrum (bits, max 1.00)</h3>
+      <div class="bars" id="bitplaneBars"></div>
+    </div>
+
+    <div class="card" style="margin-top:16px;" id="detailCard">
+      <h3 id="detailTitle">Per-Tensor Forensic Breakdown</h3>
+      <div style="overflow-x:auto;">
+        <table id="detailTable"></table>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script>
+const hexToBytes = (hex) => {
+  const out = new Uint8Array(hex.length / 2);
+  for (let i = 0; i < out.length; i++) out[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
+  return out;
+};
+const bytesToHex = (buf) => Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+
+async function verifySignature(receipt) {
+  if (!receipt.signature) return { ok: false, msg: "UNSIGNED RECEIPT", cls: "warn" };
+  try {
+    const unsigned = {
+      schema: receipt.schema,
+      receipt_id: receipt.receipt_id,
+      timestamp_unix_ms: receipt.timestamp_unix_ms,
+      kind: receipt.kind,
+      verdict: receipt.verdict,
+      payload: receipt.payload
+    };
+    const canonical = new TextEncoder().encode(JSON.stringify(unsigned));
+    const sha = bytesToHex(await crypto.subtle.digest("SHA-256", canonical));
+    if (sha !== receipt.signature.payload_sha256_hex) {
+      return { ok: false, msg: "SHA-256 MISMATCH (TAMPERED)", cls: "bad" };
+    }
+    const pubBytes = hexToBytes(receipt.signature.public_key_hex);
+    const sigBytes = hexToBytes(receipt.signature.signature_hex);
+    const key = await crypto.subtle.importKey("raw", pubBytes, { name: "Ed25519" }, false, ["verify"]);
+    const valid = await crypto.subtle.verify("Ed25519", key, sigBytes, canonical);
+    return valid
+      ? { ok: true, msg: "ED25519 VERIFIED", cls: "ok" }
+      : { ok: false, msg: "INVALID ED25519 SIGNATURE", cls: "bad" };
+  } catch (e) {
+    return { ok: false, msg: "VERIFY INFO: " + e.message, cls: "warn" };
+  }
+}
+
+async function renderReceipt(receipt) {
+  document.getElementById("results").classList.remove("hidden");
+  const isClean = receipt.verdict === "GENUINE_BF16" || receipt.verdict === "DRIFT_NONE";
+  document.getElementById("verdictBox").innerHTML =
+    `<span class="pill ${isClean ? 'ok' : 'bad'}">${receipt.verdict}</span>`;
+  document.getElementById("receiptId").textContent = `${receipt.receipt_id} • ${receipt.schema}`;
+
+  const sig = await verifySignature(receipt);
+  document.getElementById("sigStatus").innerHTML = `<span class="pill ${sig.cls}">${sig.msg}</span>`;
+  document.getElementById("keyIdBox").textContent = receipt.signature
+    ? `key_id: ${receipt.signature.key_id || 'n/a'}`
+    : "No signature block present";
+
+  const p = receipt.payload;
+  const bpCard = document.getElementById("bitplaneCard");
+  const table = document.getElementById("detailTable");
+
+  if (receipt.kind === "safetensors_bf16_scan") {
+    document.getElementById("primaryMetric").textContent = `U_128 = ${Number(p.mean_u_128).toFixed(2)}`;
+    document.getElementById("primarySub").textContent = `H_low4 = ${Number(p.mean_h_low4).toFixed(3)} bits • ${p.total_blocks_evaluated} blocks`;
+    document.getElementById("secondaryMetric").textContent = `${Number(p.scan_duration_ms).toFixed(2)} ms`;
+    document.getElementById("secondarySub").textContent = `${p.shards_scanned || 1} shard(s) • mixed_tamper=${!!p.mixed_layer_tampering}`;
+
+    const planes = p.bitplane_entropy || [0,0,0,0,0,0,0];
+    bpCard.classList.remove("hidden");
+    document.getElementById("bitplaneBars").innerHTML = planes.map((h, i) => {
+      const pct = Math.max(4, Math.round(h * 100));
+      const color = h < 0.25 ? "var(--red)" : h < 0.75 ? "var(--amber)" : "var(--green)";
+      return `<div class="bar-col">
+        <div class="bar-val">${h.toFixed(2)}</div>
+        <div class="bar-fill" style="height:${pct}%;background:${color};"></div>
+        <div class="bar-lbl">bit ${i}</div>
+      </div>`;
+    }).join("");
+
+    document.getElementById("detailTitle").textContent = "Per-Tensor Forensic Breakdown";
+    table.innerHTML = `<thead><tr><th>Shard</th><th>Tensor</th><th>Shape</th><th>Mean U_128</th><th>Mean H_low4</th><th>Verdict</th></tr></thead><tbody>` +
+      (p.tensors || []).map(t => `<tr>
+        <td>${t.shard_file || 'model.safetensors'}</td>
+        <td>${t.name}</td>
+        <td>[${(t.shape || []).join('x')}]</td>
+        <td>${Number(t.mean_u_128).toFixed(2)}</td>
+        <td>${Number(t.mean_h_low4).toFixed(3)}</td>
+        <td><span class="pill ${t.classification === 'GENUINE_BF16' ? 'ok' : 'bad'}">${t.classification}</span></td>
+      </tr>`).join("") + `</tbody>`;
+  } else {
+    bpCard.classList.add("hidden");
+    document.getElementById("primaryMetric").textContent = `JSD = ${Number(p.mean_jsd_bits).toFixed(4)}`;
+    document.getElementById("primarySub").textContent = `TVD = ${Number(p.mean_tvd || 0).toFixed(4)} • threshold <= ${p.threshold_max_mean_jsd}`;
+    document.getElementById("secondaryMetric").textContent = `τ = ${Number(p.mean_kendall_tau_top5).toFixed(3)}`;
+    document.getElementById("secondarySub").textContent = `downgrade_conf=${Number(p.downgrade_confidence || 0).toFixed(2)} • top1=${Number((p.top1_agreement_rate || 0)*100).toFixed(1)}%`;
+
+    document.getElementById("detailTitle").textContent = "Remote Prompt Drift Breakdown";
+    table.innerHTML = `<thead><tr><th>Prompt ID</th><th>Positions</th><th>Mean JSD (bits)</th><th>Mean TVD</th><th>Kendall-Tau</th><th>Top-1 Match</th></tr></thead><tbody>` +
+      (p.prompt_reports || []).map(r => `<tr>
+        <td>${r.id}</td>
+        <td>${r.positions_compared}</td>
+        <td>${Number(r.mean_jsd_bits).toFixed(4)}</td>
+        <td>${Number(r.mean_tvd || 0).toFixed(4)}</td>
+        <td>${Number(r.mean_kendall_tau_top5).toFixed(3)}</td>
+        <td>${Number((r.top1_agreement_rate || 0)*100).toFixed(1)}%</td>
+      </tr>`).join("") + `</tbody>`;
+  }
+}
+
+document.getElementById("inspectBtn").onclick = () => {
+  try { renderReceipt(JSON.parse(document.getElementById("jsonInput").value)); }
+  catch (e) { alert("Invalid JSON: " + e.message); }
+};
+
+document.getElementById("sampleNf4").onclick = () => {
+  const sample = {
+    schema: "weightdiff.receipt.v1", receipt_id: "wd_demo_nf4_tamper", timestamp_unix_ms: Date.now(),
+    kind: "safetensors_bf16_scan", verdict: "INT4_NF4_DEQUANTIZED",
+    payload: {
+      shards_scanned: 2, total_blocks_evaluated: 512, mean_u_128: 15.42, mean_h_low4: 3.09,
+      scan_duration_ms: 4.82, mixed_layer_tampering: true,
+      bitplane_entropy: [0.91, 0.89, 0.87, 0.88, 0.92, 0.94, 0.95],
+      tensors: [
+        { shard_file: "model-00001.safetensors", name: "model.layers.0.q_proj.weight", shape: [4096, 4096], mean_u_128: 121.4, mean_h_low4: 3.91, classification: "GENUINE_BF16" },
+        { shard_file: "model-00002.safetensors", name: "model.layers.6.mlp.down_proj.weight", shape: [4096, 14336], mean_u_128: 15.42, mean_h_low4: 3.09, classification: "INT4_NF4_DEQUANTIZED" }
+      ]
+    }
+  };
+  document.getElementById("jsonInput").value = JSON.stringify(sample, null, 2);
+  renderReceipt(sample);
+};
+
+document.getElementById("sampleBf16").onclick = () => {
+  const sample = {
+    schema: "weightdiff.receipt.v1", receipt_id: "wd_demo_genuine_bf16", timestamp_unix_ms: Date.now(),
+    kind: "safetensors_bf16_scan", verdict: "GENUINE_BF16",
+    payload: {
+      shards_scanned: 1, total_blocks_evaluated: 256, mean_u_128: 122.8, mean_h_low4: 3.93,
+      scan_duration_ms: 3.14, mixed_layer_tampering: false,
+      bitplane_entropy: [0.99, 0.99, 0.99, 0.99, 0.99, 0.99, 0.99],
+      tensors: [
+        { shard_file: "model.safetensors", name: "model.layers.0.self_attn.q_proj.weight", shape: [4096, 4096], mean_u_128: 122.8, mean_h_low4: 3.93, classification: "GENUINE_BF16" }
+      ]
+    }
+  };
+  document.getElementById("jsonInput").value = JSON.stringify(sample, null, 2);
+  renderReceipt(sample);
+};
+
+document.getElementById("sampleDrift").onclick = () => {
+  const sample = {
+    schema: "weightdiff.receipt.v1", receipt_id: "wd_demo_api_drift", timestamp_unix_ms: Date.now(),
+    kind: "remote_logprob_probe", verdict: "DRIFT_DETECTED",
+    payload: {
+      mean_jsd_bits: 0.412, mean_tvd: 0.641, mean_kendall_tau_top5: 0.20,
+      top1_agreement_rate: 0.0, downgrade_confidence: 0.526, threshold_max_mean_jsd: 0.05,
+      prompt_reports: [
+        { id: "geo_capital", positions_compared: 1, mean_jsd_bits: 0.412, mean_tvd: 0.641, mean_kendall_tau_top5: 0.20, top1_agreement_rate: 0.0 }
+      ]
+    }
+  };
+  document.getElementById("jsonInput").value = JSON.stringify(sample, null, 2);
+  renderReceipt(sample);
+};
+
+const dz = document.getElementById("dropzone");
+dz.ondragover = (e) => { e.preventDefault(); dz.classList.add("drag"); };
+dz.ondragleave = () => dz.classList.remove("drag");
+dz.ondrop = async (e) => {
+  e.preventDefault(); dz.classList.remove("drag");
+  const file = e.dataTransfer.files[0];
+  if (!file) return;
+  const text = await file.text();
+  const firstLine = file.name.endsWith(".jsonl") ? text.trim().split("\n").pop() : text;
+  const parsed = JSON.parse(firstLine);
+  const receipt = parsed.receipt ? parsed.receipt : parsed;
+  document.getElementById("jsonInput").value = JSON.stringify(receipt, null, 2);
+  renderReceipt(receipt);
+};
+</script>
+</body>
+</html>

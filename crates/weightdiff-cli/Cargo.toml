@@ -1,0 +1,15 @@
+[package]
+name = "weightdiff-cli"
+version.workspace = true
+edition.workspace = true
+
+[[bin]]
+name = "weightdiff"
+path = "src/main.rs"
+
+[dependencies]
+weightdiff-core = { path = "../weightdiff-core" }
+clap = { workspace = true }
+ed25519-dalek = { workspace = true }
+serde_json = { workspace = true }
+tokio = { workspace = true }

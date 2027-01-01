@@ -1,0 +1,14 @@
+[package]
+name = "weightdiff-gateway"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+weightdiff-core = { path = "../weightdiff-core" }
+axum = { workspace = true }
+ed25519-dalek = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+tokio = { workspace = true }
+clap = { workspace = true }

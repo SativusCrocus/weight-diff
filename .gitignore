@@ -1,0 +1,6 @@
+/target
+**/*.rs.bk
+auditor.json
+*.key
+.env
+.env.*

@@ -1,0 +1,70 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: weightdiff-gateway
+  labels:
+    app: weightdiff-gateway
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: weightdiff-gateway
+  template:
+    metadata:
+      labels:
+        app: weightdiff-gateway
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "4020"
+        prometheus.io/path: "/metrics"
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        fsGroup: 10001
+      containers:
+        - name: weightdiff-gateway
+          image: ghcr.io/weight-diff/weightdiff-gateway:2.0.0
+          args:
+            - "--bind=0.0.0.0:4020"
+            - "--scan-dir=/checkpoints"
+            - "--ledger=/ledger/audit.jsonl"
+            - "--rate-limit-per-min=120"
+          ports:
+            - containerPort: 4020
+              name: http
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 4020
+            initialDelaySeconds: 3
+            periodSeconds: 15
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: 4020
+            initialDelaySeconds: 2
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "64Mi"
+            limits:
+              cpu: "1000m"
+              memory: "512Mi"
+          volumeMounts:
+            - name: checkpoints
+              mountPath: /checkpoints
+              readOnly: true
+            - name: ledger
+              mountPath: /ledger
+      volumes:
+        - name: checkpoints
+          emptyDir: {}
+        - name: ledger
+          emptyDir: {}
