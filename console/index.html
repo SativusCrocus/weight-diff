@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Weight-Diff — Offline receipt verifier</title>
+<title>Weight–Diff v2.0 — Offline receipt console</title>
 <style>
   :root {
     --bg: #efeae1;
@@ -15,76 +15,107 @@
     --green: #0e6b58;
     --red: #a33b2b;
     --amber: #8a5a12;
-    --blue: #0e6b58;
-    --mono: "Outfit", ui-sans-serif, system-ui, sans-serif;
+    --blue: #1c1915;
+    --seal: #0e6b58;
+    --display: "Iowan Old Style", Palatino, Georgia, serif;
+    --sans: "Avenir Next", "Segoe UI", sans-serif;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   }
   * { box-sizing: border-box; }
   body {
     margin: 0; background: var(--bg); color: var(--text);
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+    font-family: var(--sans);
     line-height: 1.5;
   }
   header {
-    display: flex; justify-content: space-between; align-items: center;
-    padding: 18px 28px; border-bottom: 1px solid var(--border); background: var(--panel);
+    display: flex; justify-content: space-between; align-items: center; gap: 16px;
+    padding: 16px 28px; border-bottom: 1px solid var(--border); background: rgba(247,244,238,0.92);
+    position: sticky; top: 0;
   }
-  .brand { font-weight: 700; font-size: 18px; letter-spacing: 0.4px; }
-  .brand span { color: var(--blue); }
+  .brand { font-family: var(--display); font-weight: 500; font-size: 28px; letter-spacing: -0.03em; }
+  .brand small { display: block; font-family: var(--sans); font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--muted); }
   .badge {
-    font-family: var(--mono); font-size: 12px; padding: 4px 10px;
-    border-radius: 999px; border: 1px solid var(--border); color: var(--muted);
+    font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted);
   }
-  main { max-width: 1180px; margin: 24px auto; padding: 0 24px 60px; }
+  main { max-width: 1100px; margin: 0 auto; padding: 28px 24px 72px; }
+  h1.lede { font-family: var(--display); font-weight: 500; font-size: clamp(40px, 6vw, 68px); letter-spacing: -0.03em; line-height: 0.95; margin: 8px 0 12px; }
+  .intro { max-width: 640px; color: var(--muted); margin: 0 0 28px; }
+  .flow { position: relative; margin: 8px 0 32px; }
+  .flow ol { list-style: none; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; margin: 0; padding: 0; }
+  .flow li { background: var(--panel); border: 1px solid var(--border); border-radius: 18px; padding: 14px 12px 16px; min-height: 92px; }
+  .flow .idx { font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
+  .flow strong { display: block; margin-top: 10px; font-family: var(--display); font-size: 22px; font-weight: 500; }
+  .rail { height: 2px; background: var(--border); margin: 0 8px 14px; position: relative; overflow: hidden; }
+  .bead { position: absolute; top: -5px; width: 12px; height: 12px; border-radius: 99px; background: var(--seal); animation: travel 9.6s linear infinite; }
+  @keyframes travel { from { left: 0; } to { left: calc(100% - 12px); } }
+  @media (prefers-reduced-motion: reduce) { .bead { animation: none; left: 0; } }
+  @media (max-width: 800px) {
+    .flow ol { grid-template-columns: 1fr 1fr; }
+    header { align-items: flex-start; flex-direction: column; }
+  }
   .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin: 18px 0; }
   .card {
     background: var(--panel); border: 1px solid var(--border);
-    border-radius: 10px; padding: 16px 18px;
+    border-radius: 18px; padding: 16px 18px;
   }
-  .card h3 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.8px; color: var(--muted); }
-  .metric { font-family: var(--mono); font-size: 24px; font-weight: 700; }
-  .sub { font-size: 12px; color: var(--muted); margin-top: 4px; font-family: var(--mono); }
+  .card h3 { margin: 0 0 8px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.14em; color: var(--muted); font-weight: 600; }
+  .metric { font-family: var(--display); font-size: 32px; font-weight: 500; }
+  .sub { font-size: 12px; color: var(--muted); margin-top: 4px; }
   .dropzone {
-    border: 2px dashed var(--border); border-radius: 12px; padding: 24px;
-    text-align: center; background: var(--panel); cursor: pointer; transition: border-color .15s;
+    border: 1px dashed var(--border); border-radius: 18px; padding: 24px;
+    background: var(--panel);
   }
-  .dropzone:hover, .dropzone.drag { border-color: var(--blue); }
+  .dropzone.drag { border-color: var(--seal); }
   textarea {
-    width: 100%; min-height: 120px; background: var(--panel-2); color: var(--text);
-    border: 1px solid var(--border); border-radius: 8px; padding: 12px;
+    width: 100%; min-height: 120px; background: var(--bg); color: var(--text);
+    border: 1px solid var(--border); border-radius: 12px; padding: 12px;
     font-family: var(--mono); font-size: 12px; margin-top: 12px;
   }
   .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
   button {
-    background: var(--blue); color: #fff; border: none; border-radius: 7px;
-    padding: 8px 14px; font-size: 13px; font-weight: 600; cursor: pointer;
+    background: var(--text); color: var(--bg); border: none; border-radius: 999px;
+    padding: 10px 16px; font-size: 13px; font-weight: 600; cursor: pointer; min-height: 44px;
   }
-  button.secondary { background: var(--panel-2); border: 1px solid var(--border); color: var(--text); }
-  button:hover { opacity: 0.92; }
+  button.secondary { background: transparent; border: 1px solid var(--border); color: var(--text); }
   .pill {
-    display: inline-block; padding: 3px 9px; border-radius: 6px;
-    font-family: var(--mono); font-size: 12px; font-weight: 700;
+    display: inline-block; padding: 4px 10px; border-radius: 999px;
+    font-size: 11px; font-weight: 700; letter-spacing: 0.08em;
   }
-  .pill.ok { background: rgba(16,185,129,0.16); color: var(--green); border: 1px solid rgba(16,185,129,0.4); }
-  .pill.bad { background: rgba(239,68,68,0.16); color: var(--red); border: 1px solid rgba(239,68,68,0.4); }
-  .pill.warn { background: rgba(245,158,11,0.16); color: var(--amber); border: 1px solid rgba(245,158,11,0.4); }
+  .pill.ok { background: rgba(14,107,88,0.12); color: var(--green); }
+  .pill.bad { background: rgba(163,59,43,0.12); color: var(--red); }
+  .pill.warn { background: rgba(138,90,18,0.12); color: var(--amber); }
   .bars { display: grid; grid-template-columns: repeat(7, 1fr); gap: 10px; align-items: end; height: 150px; padding-top: 18px; }
   .bar-col { display: flex; flex-direction: column; align-items: center; height: 100%; justify-content: flex-end; }
-  .bar-fill { width: 100%; max-width: 56px; border-radius: 5px 5px 0 0; transition: height .2s; }
+  .bar-fill { width: 100%; max-width: 56px; border-radius: 6px 6px 0 0; }
   .bar-val { font-family: var(--mono); font-size: 11px; margin-bottom: 4px; color: var(--muted); }
   .bar-lbl { font-family: var(--mono); font-size: 11px; margin-top: 6px; color: var(--text); }
-  table { width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: 12px; margin-top: 10px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 10px; }
   th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border); }
-  th { color: var(--muted); font-weight: 600; }
+  th { color: var(--muted); font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; font-size: 11px; }
   .hidden { display: none; }
 </style>
 </head>
 <body>
 <header>
-  <div class="brand">Weight–Diff <span>v2.0</span></div>
-  <div class="badge">AIR-GAPPED • ZERO-SAAS • ED25519 VERIFIER</div>
+  <div class="brand">Weight–Diff<small>v2.0 · air-gapped</small></div>
+  <div class="badge">Ed25519 · local only</div>
 </header>
 
 <main>
+  <p class="badge">Receipt console</p>
+  <h1 class="lede">The proof stays on this machine.</h1>
+  <p class="intro">Drop a <code>weightdiff.receipt.v1</code> file or a hash-chained ledger. Verification uses WebCrypto only. Nothing is uploaded.</p>
+  <section class="flow" aria-label="Audit workflow">
+    <div class="rail" aria-hidden="true"><div class="bead"></div></div>
+    <ol>
+      <li><span class="idx">01</span><strong>Ingest</strong></li>
+      <li><span class="idx">02</span><strong>Map</strong></li>
+      <li><span class="idx">03</span><strong>Measure</strong></li>
+      <li><span class="idx">04</span><strong>Classify</strong></li>
+      <li><span class="idx">05</span><strong>Attest</strong></li>
+      <li><span class="idx">06</span><strong>Ledger</strong></li>
+    </ol>
+  </section>
   <div class="dropzone" id="dropzone">
     <strong>Drop a <code>weightdiff.receipt.v1</code> JSON file or hash-chained <code>.jsonl</code> audit ledger here</strong>
     <div class="sub">100% client-side verification via WebCrypto SHA-256 &amp; Ed25519 (no network calls)</div>
