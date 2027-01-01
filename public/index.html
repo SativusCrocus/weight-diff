@@ -602,11 +602,14 @@
         <h2>See Weight-Diff in action</h2>
         <div class="movies">
           <button data-film="launch">
-            <img loading="lazy" src="launch.jpg" alt="" />▷ &nbsp; Product
-            overview &nbsp; · &nbsp; 00:50</button
-          ><button data-film="tour">
-            <img loading="lazy" src="tour.jpg" alt="" />▷ &nbsp; Workspace
-            walkthrough &nbsp; · &nbsp; 00:50
+            <img loading="lazy" src="launch.jpg" alt="" />
+            <strong>Product film</strong>
+            <span>See how 256 blocks reveal a pattern.</span>
+          </button>
+          <button data-film="tour">
+            <img loading="lazy" src="tour.jpg" alt="" />
+            <strong>Guided walkthrough</strong>
+            <span>Compare two scans and export the results.</span>
           </button>
         </div>
       </section>
@@ -615,8 +618,14 @@
       Weight-Diff &nbsp; / &nbsp; Browser edition
       <a href="#top">Back to top ↑</a>
     </footer>
-    <dialog>
-      <button id="close">Close ×</button><video playsinline controls></video>
+    <dialog aria-labelledby="film-title">
+      <div class="film-head">
+        <strong id="film-title"></strong>
+        <button id="close">Close ×</button>
+      </div>
+      <video playsinline controls preload="metadata"></video>
+      <nav class="chapters" aria-label="Video chapters"></nav>
+      <p class="description" aria-live="polite"></p>
     </dialog>
   </body>
 </html>

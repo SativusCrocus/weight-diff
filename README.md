@@ -1,17 +1,70 @@
+<p align="center">
+  <a href="https://weight-diff-eight.vercel.app/"><img src="docs/cover.png" width="100%" alt="Weight-Diff · BF16 checkpoint screening"></a>
+</p>
+
+<p align="center">
+  <a href="https://weight-diff-eight.vercel.app/#lab"><b>Open workspace</b></a> &nbsp; · &nbsp;
+  <a href="https://weight-diff-eight.vercel.app/#watch-tour">Watch the walkthrough</a> &nbsp; · &nbsp;
+  <a href="docs/operations.md">CLI guide</a> &nbsp; · &nbsp;
+  <a href="SPEC.md">Specification</a> &nbsp; · &nbsp;
+  <a href="SECURITY.md">Security</a>
+</p>
+
 # Weight-Diff
 
-Screen BF16 checkpoints for unusual value distributions before promoting a model. Use the Rust CLI for signed scans, checkpoint comparisons and endpoint drift checks.
+**A supplier labels a checkpoint BF16. How do you decide whether it deserves a closer look?**
 
-[Open workspace](https://weight-diff-eight.vercel.app/) · [Overview film](public/launch.mp4) · [Guided walkthrough](public/tour.mp4) · [Rust commands](docs/operations.md) · [Security](SECURITY.md)
+Weight-Diff counts distinct values and measures low-bit entropy in sampled blocks. Use the browser for a first look, then compare against a trusted baseline with the Rust CLI.
 
-![Weight-Diff workspace with synthetic data](docs/workspace.png)
+## Watch the product
 
-## First review
+| [![Product film](public/launch.jpg)](https://weight-diff-eight.vercel.app/#watch-launch) | [![Guided walkthrough](public/tour.jpg)](https://weight-diff-eight.vercel.app/#watch-tour) |
+| :--- | :--- |
+| **[Product film · 52 seconds](https://weight-diff-eight.vercel.app/#watch-launch)** | **[Guided walkthrough · 52 seconds](https://weight-diff-eight.vercel.app/#watch-tour)** |
+| See the distribution of 256 sample blocks. | Run a scan, open a control file and export the results. |
 
-1. Open **Checkpoint scanner** and select **Run scan** to inspect the synthetic example.
-2. Look for 32 low-diversity blocks among 256. The remaining 224 meet the BF16-like threshold.
-3. Choose a BF16-only SafeTensors file and rerun. Compare sampled blocks with available blocks before drawing conclusions.
-4. Export the unsigned JSON report. Investigate anomalies against a trusted checkpoint with the CLI.
+## Read a checkpoint in two passes
+
+Select **Run scan** with the built-in example. Then open the synthetic control file below and run a second scan.
+
+| Input | Sampled blocks | ≤16 distinct values | BF16-like |
+| --- | ---: | ---: | ---: |
+| Built-in example | 256 | **32** | 224 |
+| Synthetic control | 8 | **0** | 8 |
+
+**What changed?** One in eight example blocks has very low diversity. Every control block has 128 distinct values. Low diversity can occur in legitimate weights. Compare unusual results with a trusted source before making a release decision.
+
+<details>
+<summary>Recreate the walkthrough control with Python 3</summary>
+
+This writes a small file containing a single 32 × 32 matrix. Use an empty directory, then choose the file in the scanner.
+
+```python
+import json
+import struct
+
+tensor = {"dtype": "BF16", "shape": [32, 32], "data_offsets": [0, 2048]}
+header = json.dumps({"layers.0": tensor}).encode()
+header += b" " * (-len(header) % 8)
+with open("control.safetensors", "xb") as output:
+    output.write(struct.pack("<Q", len(header)))
+    output.write(header)
+    for j in range(1024):
+        output.write(struct.pack("<H", 0x3B00 + j % 128))
+```
+
+</details>
+
+## Inside the browser worker
+
+[![Read header, sample blocks, measure entropy and export JSON.](docs/flow.gif)](https://weight-diff-eight.vercel.app/#flow)
+
+The worker checks file structure before reading weight blocks. Each measurement describes the sample only. Changes outside the sampled region can escape detection.
+
+[Interactive workflow with pause controls](https://weight-diff-eight.vercel.app/#flow) · [Worker source](studio/analyse.ts) · [Native architecture](docs/ARCHITECTURE.md)
+
+<details>
+<summary><strong>Block thresholds and sampling limits</strong></summary>
 
 | Measurement | Interpretation |
 | --- | --- |
@@ -22,22 +75,25 @@ Screen BF16 checkpoints for unusual value distributions before promoting a model
 
 The worker accepts headers up to 4 MiB and up to 1,024 eligible matrices. It skips ranks below two and incomplete blocks, taking at most 4,096 complete blocks divided equally across matrix prefixes. Changes outside those prefixes can go undetected.
 
-## Architecture
+</details>
 
-[Explore the animated workflow](https://weight-diff-eight.vercel.app/#flow)
+<details>
+<summary><strong>View the example report in the workspace</strong></summary>
 
-```mermaid
-flowchart LR
-  A["SafeTensors"] --> B["Browser worker"]
-  B --> C["Block statistics"]
-  B --> D["Entropy checks"]
-  C --> E["Local JSON"]
-  D --> E
-```
+![Weight-Diff example result](docs/workspace.png)
 
-The static site serves the browser edition. Files are read on device with no upload endpoint, analytics or external fonts. Reset the workspace to discard the active report. Downloads remain on disk. The Rust binaries run separately in your environment. Keep private keys outside the repository. Browser reports are unsigned and cannot substitute for verified CLI receipts or independent review.
+</details>
 
-## Run locally
+## Choose how to run it
+
+| Environment | Best use | Output |
+| --- | --- | --- |
+| [Browser workspace](https://weight-diff-eight.vercel.app/#lab) | Screen a local BF16 checkpoint. | Unsigned JSON saved locally |
+| [Rust CLI](docs/operations.md) | Compare checkpoints, probe an endpoint against a baseline and verify Ed25519 receipts. | Native audit evidence and receipts |
+
+The browser has no upload endpoint. **Use example** clears the selected file and active result. Downloads remain on disk. Keep signing keys outside the repository and verify native receipts before relying on them.
+
+## Run from source
 
 ```sh
 python3 -m http.server 8080 --bind 127.0.0.1 --directory public
@@ -52,8 +108,12 @@ cargo build --release --locked --bin weightdiff
 ./target/release/weightdiff --help
 ```
 
-## Release checks
+### Release checks
 
 - Publish only `public/`. [Vercel configuration](vercel.json) restricts scripts, workers and media to the same origin and disables outbound fetches.
 - Check the example, a valid file, malformed input, JSON download and both films before promoting changes.
 - Keep the previous deployment available for rollback. Review [the specification](SPEC.md) for the native engine's data model.
+
+---
+
+[Browser tests](studio/test.mjs) · [Forensics integration tests](tests/forensics_integration.rs) · [Deployment policy](vercel.json) · [Report a vulnerability](SECURITY.md)

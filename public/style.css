@@ -420,3 +420,15 @@ video {
     display: none;
   }
 }
+
+.movies button { text-align: left; min-width: 0; }
+.movies button strong { font: 30px T; }
+.movies button span { display:block; margin-top:8px; font:17px/1.4 D; letter-spacing:0; text-transform:none; color:var(--sub); }
+.film-head, .chapters { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+.film-head strong { font:22px T; }
+video { max-height:60vh; background:#081315; }
+.chapters { margin:14px 0; flex-wrap:wrap; justify-content:flex-start; }
+.chapters button { padding:8px 12px; border:1px solid var(--line); border-radius:var(--r); font-size:14px; }
+.chapters button[aria-current=true] { background:var(--a); color:var(--bg); }
+.description { text-align:left; margin:10px 0 0; max-width:none; font-size:16px; }
+@media(max-width:600px){ .chapters {gap:5px} .chapters button {font-size:13px;padding:7px} }
